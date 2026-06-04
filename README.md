@@ -1,74 +1,239 @@
-# Bun Template: High-Performance Tooling
+# Puter OpenAI-Compatible Proxy
 
-Template Bun yang dioptimalkan untuk kecepatan pengembangan maksimal menggunakan ekosistem **Oxc** (`oxlint`, `oxfmt`) dan **tsgo**.
+Server lokal Bun untuk memakai Puter AI lewat endpoint bergaya OpenAI.
 
-## 🚀 Fitur Utama
+Base URL default:
 
-- **Runtime:** [Bun](https://bun.sh) - Cepat, all-in-one JavaScript runtime & package manager.
-- **Linter Ultra Cepat:** Menggunakan `oxlint` (10-100x lebih cepat dari ESLint).
-- **Formatter Kilat:** Menggunakan `oxfmt` (Alternatif Prettier yang sangat cepat).
-- **Type-checker Instan:** Menggunakan `tsgo` untuk diagnosa TypeScript tanpa menunggu lama.
-- **Struktur Rapi:** Kode sumber berada di dalam folder `src/`.
-- **Integrasi VS Code:** Konfigurasi otomatis untuk format dan perbaikan lint saat simpan (Save).
+```txt
+http://localhost:1945/v1
+```
 
-## 🛠 Cara Penggunaan
+Dokumentasi lengkap endpoint dan contoh penggunaan ada di [docs/USAGE.md](docs/USAGE.md).
 
-### 1. Instalasi Dependensi
+## Setup
 
-Gunakan Bun untuk menginstal semua package yang dibutuhkan:
+Install dependency:
 
 ```bash
 bun install
 ```
 
-### 2. Menjalankan Proyek
-
-Untuk menjalankan file utama (`src/index.ts`):
+Login lewat browser dan simpan token lokal:
 
 ```bash
-bun run src/index.ts
+bun run auth
 ```
 
-Untuk mode pengembangan dengan _hot reload_:
+Token disimpan di `.puter-auth-token` dan file ini diabaikan git. Alternatifnya, set token lewat environment variable:
 
 ```bash
-bun --hot src/index.ts
+export PUTER_AUTH_TOKEN="token-puter-anda"
 ```
 
-### 3. Quality Control (Pemeriksaan Kode)
+Jalankan server:
 
-Template ini memiliki sistem pemeriksaan kualitas yang sudah diatur di `package.json`:
-
-- **Cek Semua:** Jalankan pemeriksaan tipe, lint, dan format sekaligus.
-  ```bash
-  bun run check
-  ```
-
-````
-- **Perbaikan Otomatis:** Perbaiki masalah lint dan format secara otomatis.
-  ```bash
-  bun run fix
-````
-
-- **Cek Cepat:** Hanya lint dan format (tanpa type-check) untuk iterasi cepat.
-  ```bash
-  bun run check:fast
-  ```
-
+```bash
+bun run start
 ```
 
-## 📂 Struktur Direktori
+Untuk development dengan hot reload:
 
-- `src/`: Folder utama untuk kode sumber TypeScript.
-- `.vscode/`: Konfigurasi editor untuk integrasi tooling otomatis.
-- `.oxlintrc.json`: Pengaturan aturan linter.
-- `.oxfmtrc.jsonc`: Pengaturan pemformatan kode.
-- `SKILL.md`: Panduan teknis penggunaan stack tooling ini.
-- `AGENTS.md`: Instruksi khusus untuk asisten AI (LLM).
+```bash
+bun run dev
+```
 
-## 📝 Konvensi Pengembangan
+Port bisa diganti dengan environment variable:
 
-1. **Gunakan Primitif Bun:** Lebih disukai menggunakan API bawaan Bun (`Bun.file`, `Bun.serve`) daripada modul Node.js.
-2. **Type Safety:** Hindari penggunaan `any`. Linter akan memberikan peringatan jika ditemukan.
-3. **Format Otomatis:** Pastikan editor Anda menggunakan pengaturan yang ada di `.vscode/settings.json` agar kode selalu rapi secara konsisten.
+```bash
+PORT=3000 bun run start
+```
+
+## Endpoint
+
+### `GET /v1/auth/status`
+
+Mengecek apakah token server sudah tersedia.
+
+```bash
+curl http://localhost:1945/v1/auth/status
+```
+
+### `POST /v1/auth/login`
+
+Memulai login browser dari mesin yang menjalankan server, menyimpan token, lalu mengganti client Puter aktif.
+
+```bash
+curl -X POST http://localhost:1945/v1/auth/login
+```
+
+### `POST /v1/auth/token`
+
+Menyimpan token secara manual.
+
+```bash
+curl http://localhost:1945/v1/auth/token \
+  -H "Content-Type: application/json" \
+  -d '{ "token": "token-puter-anda" }'
+```
+
+### `GET /v1/models`
+
+Mengambil daftar model dari `puter.ai.listModels()`.
+
+```bash
+curl http://localhost:1945/v1/models
+```
+
+Filter provider:
+
+```bash
+curl "http://localhost:1945/v1/models?provider=openai"
+```
+
+### `POST /v1/chat/completions`
+
+Mengirim chat ke `puter.ai.chat()`. Model dipilih lewat field `model`.
+
+```bash
+curl http://localhost:1945/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "openai/gpt-5.2-chat",
+    "messages": [
+      { "role": "user", "content": "Jawab singkat: apa itu Puter?" }
+    ],
+    "temperature": 0.2,
+    "max_tokens": 120
+  }'
+```
+
+Streaming SSE juga didukung:
+
+```bash
+curl -N http://localhost:1945/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "openai/gpt-5.2-chat",
+    "stream": true,
+    "messages": [
+      { "role": "user", "content": "Tulis 3 poin ringkas." }
+    ]
+  }'
+```
+
+### AI Native Endpoints
+
+Endpoint ini memanggil method Puter AI secara eksplisit. Untuk semua endpoint `POST`, body bisa memakai `args` atau field yang lebih nyaman seperti `prompt`, `text`, `source`, `messages`, dan `options`.
+
+| Puter method               | Endpoint                             |
+| -------------------------- | ------------------------------------ |
+| `chat()`                   | `POST /v1/ai/chat`                   |
+| `listModels()`             | `GET /v1/ai/list-models`             |
+| `listModelProviders()`     | `GET /v1/ai/list-model-providers`    |
+| `txt2img()`                | `POST /v1/ai/txt2img`                |
+| `txt2speech()`             | `POST /v1/ai/txt2speech`             |
+| `txt2speech.listEngines()` | `GET /v1/ai/txt2speech/list-engines` |
+| `txt2speech.listVoices()`  | `GET /v1/ai/txt2speech/list-voices`  |
+| `txt2vid()`                | `POST /v1/ai/txt2vid`                |
+| `img2txt()`                | `POST /v1/ai/img2txt`                |
+| `speech2txt()`             | `POST /v1/ai/speech2txt`             |
+| `speech2speech()`          | `POST /v1/ai/speech2speech`          |
+
+Contoh native chat:
+
+```bash
+curl http://localhost:1945/v1/ai/chat \
+  -H "Content-Type: application/json" \
+  -d '{
+    "messages": [
+      { "role": "user", "content": "Jawab singkat: halo" }
+    ],
+    "options": { "model": "openai/gpt-5.2-chat" }
+  }'
+```
+
+Contoh image:
+
+```bash
+curl http://localhost:1945/v1/ai/txt2img \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "A small app icon for Puter proxy",
+    "options": { "model": "gpt-image-1" }
+  }'
+```
+
+### Apps Endpoints
+
+Endpoint ini memanggil `puter.apps.*`.
+
+| Puter method    | Endpoint               |
+| --------------- | ---------------------- |
+| `apps.list()`   | `GET /v1/apps`         |
+| `apps.create()` | `POST /v1/apps`        |
+| `apps.get()`    | `GET /v1/apps/{id}`    |
+| `apps.update()` | `PATCH /v1/apps/{id}`  |
+| `apps.delete()` | `DELETE /v1/apps/{id}` |
+
+Contoh create app:
+
+```bash
+curl http://localhost:1945/v1/apps \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "demo-app",
+    "title": "Demo App"
+  }'
+```
+
+### `GET /v1/puter/operations`
+
+Melihat daftar operasi Puter yang bisa dipanggil lewat RPC generik. Daftar ini mengikuti fitur di dokumentasi Puter: AI, Apps, Auth, FS, Workers, Hosting, KV, Networking, Peer, UI, Perms, dan Utilities.
+
+```bash
+curl http://localhost:1945/v1/puter/operations
+```
+
+### `POST /v1/puter/{operation}`
+
+Memanggil method Puter SDK yang ada di allowlist. Body memakai format:
+
+```json
+{
+  "args": []
+}
+```
+
+Contoh KV:
+
+```bash
+curl http://localhost:1945/v1/puter/kv.set \
+  -H "Content-Type: application/json" \
+  -d '{ "args": ["nama", "puter"] }'
+```
+
+Contoh file system:
+
+```bash
+curl http://localhost:1945/v1/puter/fs.write \
+  -H "Content-Type: application/json" \
+  -d '{ "args": ["hello.txt", "Halo dari API"] }'
+```
+
+Contoh AI image:
+
+```bash
+curl http://localhost:1945/v1/puter/ai.txt2img \
+  -H "Content-Type: application/json" \
+  -d '{ "args": ["A small app icon for Puter proxy", { "model": "gpt-image-1" }] }'
+```
+
+Path juga bisa memakai slash, misalnya `/v1/puter/kv/set` sama dengan `/v1/puter/kv.set`.
+
+## Quality Commands
+
+```bash
+bun test
+bun run check:fast
+bun run check
 ```

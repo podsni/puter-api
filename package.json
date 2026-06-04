@@ -16,7 +16,14 @@
     "//3": "=== Convenience ===",
     "fix": "bun run lint:fix && bun run fmt",
     "bench": "bash scripts/bench.sh",
+    "auth": "bun run src/index.ts auth",
+    "dev": "bun --hot src/index.ts",
+    "start": "bun run src/index.ts",
+    "test": "bun test",
     "prepare": "husky"
+  },
+  "dependencies": {
+    "@heyputer/puter.js": "^2.5.1"
   },
   "devDependencies": {
     "@nkzw/oxlint-config": "^1.0.1",
